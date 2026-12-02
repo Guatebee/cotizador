@@ -40,11 +40,12 @@ main{max-width:1180px;margin:0 auto;padding:28px 16px 64px}
 .step{display:flex;flex-direction:column;gap:12px;border:0;margin:0;padding:0;min-width:0}
 .step legend,.eyebrow{padding:0;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--label);margin-bottom:12px}
 .eyebrow{margin:0}
-.sizes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sizes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .opt{border:2px solid var(--line);background:var(--surface);border-radius:16px;padding:14px 16px;text-align:left;display:flex;gap:12px;align-items:center;min-height:60px}
 .opt[aria-pressed="true"]{border-color:var(--honey-deep);background:var(--sel)}
-.opt.size{flex-direction:column;align-items:flex-start;gap:2px;min-height:88px}
+.opt.size{flex-direction:column;align-items:flex-start;gap:2px;min-height:88px;padding:12px}
 .opt .big{font-family:var(--display);font-size:24px}
+.opt.size .big{font-size:clamp(18px,5vw,24px);white-space:nowrap}
 .opt .sub{font-size:13px;color:var(--muted)}
 .opt .dot{width:20px;height:20px;border-radius:50%;border:2px solid var(--line-strong);background:var(--surface);flex-shrink:0}
 .opt[aria-pressed="true"] .dot{border:6px solid var(--honey-deep)}
@@ -238,13 +239,13 @@ var CONFIG = {
 var CFG = {
   origen: (function () { try { return (new URLSearchParams(location.search).get('origen') || '').toLowerCase().replace('facebook', 'messenger'); } catch (e) { return ''; } })(),
   whatsapp: CONFIG.WHATSAPP, instagram: CONFIG.INSTAGRAM, facebook: CONFIG.FACEBOOK,
-  precios: { '1': { none: 9, stick: 17, spoon: 17 }, '2': { none: 16, stick: 24, spoon: 24 } },
+  precios: { '1': { none: 9, stick: 17, spoon: 17 }, '2': { none: 16, stick: 24, spoon: 24 }, '4': { none: 26, stick: 34 } },
   envios: { interior: { nombre: 'Interior', costo: 40 }, ciudad: { nombre: 'Ciudad', costo: 35 }, otro: { nombre: 'Otro', costo: 0 } },
   envioGratisDesde: 400, descuentoDesde: 100, descuentoUnidad: 1
 };
 (function(){
   var P = CFG.precios;
-  var SIZE = { '1': '1 onza', '2': '2 onzas' };
+  var SIZE = { '1': '1 onza', '2': '2 onzas', '4': '4 onzas' };
   var ACC = {
     none:  { ttl: 'Listón y tarjeta', sub: 'Tarjeta personalizada y listón a elegir', short: 'con listón y tarjeta' },
     stick: { ttl: '+ Palito mielero', sub: 'Incluye listón y tarjeta', short: 'con palito mielero' },
@@ -271,7 +272,7 @@ var CFG = {
   var plain = function (n) { return Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var fLong = function (iso) { var d = new Date(iso + 'T12:00:00'); return isNaN(d) ? iso : d.toLocaleDateString('es-GT', { day: 'numeric', month: 'long', year: 'numeric' }); };
-  var prod = function (s, a) { return (s === '1' ? '1 oz ' : '2 oz ') + ACC[a].short; };
+  var prod = function (s, a) { return s + ' oz ' + ACC[a].short; };
   function calc(s, a, q) {
     var unit = P[s][a], sub = unit * q, desc = q >= CFG.descuentoDesde ? CFG.descuentoUnidad * q : 0, neto = sub - desc;
     var e = st.env, envio = !e || e === 'otro' || neto >= CFG.envioGratisDesde ? 0 : CFG.envios[e].costo;
@@ -298,10 +299,10 @@ var CFG = {
   }
   function qty() { return Math.max(0, parseInt($('qty').value, 10) || 0); }
   function renderOpts() {
-    $('sizes').innerHTML = ['1', '2'].map(function (k) {
+    $('sizes').innerHTML = ['1', '2', '4'].map(function (k) {
       return '<button type="button" class="opt size" data-size="' + k + '" aria-pressed="' + (st.size === k) + '"><span class="big">' + SIZE[k] + '</span><span class="sub">Desde Q' + P[k].none + '</span></button>';
     }).join('');
-    $('accs').innerHTML = ['none', 'stick', 'spoon'].map(function (k) {
+    $('accs').innerHTML = ['none', 'stick', 'spoon'].filter(function (k) { return P[st.size][k] != null; }).map(function (k) {
       return '<button type="button" class="opt" data-acc="' + k + '" aria-pressed="' + (st.acc === k) + '"><span class="dot"></span><span class="txt"><span class="ttl">' + ACC[k].ttl + '</span><span class="sub">' + ACC[k].sub + '</span></span><span class="price">Q' + P[st.size][k] + '</span></button>';
     }).join('');
     renderGaleria();
@@ -330,7 +331,7 @@ var CFG = {
     if (q > 0 && st.env !== 'otro' && c.neto < CFG.envioGratisDesde) perk = 'Te faltan ' + money(CFG.envioGratisDesde - c.neto) + ' para envío gratis.';
     $('s-perk').textContent = perk; $('s-perk').hidden = !perk;
   }
-  $('sizes').addEventListener('click', function (e) { var b = e.target.closest('[data-size]'); if (b) { st.size = b.dataset.size; renderOpts(); } });
+  $('sizes').addEventListener('click', function (e) { var b = e.target.closest('[data-size]'); if (b) { st.size = b.dataset.size; if (P[st.size][st.acc] == null) st.acc = 'none'; renderOpts(); } });
   $('accs').addEventListener('click', function (e) { var b = e.target.closest('[data-acc]'); if (b) { st.acc = b.dataset.acc; renderOpts(); } });
   $('envs').addEventListener('click', function (e) { var b = e.target.closest('[data-env]'); if (b) { st.env = b.dataset.env; renderSummary(); } });
   $('qty').addEventListener('input', renderSummary);
